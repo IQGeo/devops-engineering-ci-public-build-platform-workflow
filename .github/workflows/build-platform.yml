@@ -72,6 +72,21 @@ on:
         description: 'Whether to build QA images (platform with devdb)'
         type: boolean
         default: true      
+      architectures:
+        description: 'Comma-separated list of architectures to build (e.g. amd64,arm64 or amd64)'
+        required: false
+        type: string
+        default: 'amd64,arm64'
+      build_clear:
+        description: 'Whether to build the -clear image variants (base-clear, build-clear, devenv-2-clear)'
+        required: false
+        type: boolean
+        default: true
+      build_devenv:
+        description: 'Whether to build the devenv-2 images'
+        required: false
+        type: boolean
+        default: true
         
     secrets:
       GH_TOKEN:
@@ -166,15 +181,16 @@ jobs:
       engineering_prefix: ${{ inputs.engineering_prefix }}/platform
       releases_prefix: ${{ inputs.releases_prefix }}
       release_modules: ${{ inputs.release_modules }}
+      architectures: ${{ inputs.architectures }}
     secrets: inherit
 
-  # Build base and base-clear images (no dependencies)
+  # Build base and (unless build_clear is false) base-clear images (no dependencies)
   build-platform-base:
     needs: [setup, cut-artifacts]
     uses: IQGeo/devops-engineering-ci-public-build-platform-specialised-image-workflow/.github/workflows/build-specialised-images.yml@main
     with:
       version: ${{ inputs.version }}
-      image_types: '["base", "base-clear"]'
+      image_types: ${{ inputs.build_clear && '["base", "base-clear"]' || '["base"]' }}
       updated_tags: ${{ inputs.tags }}
       shortened_version: ${{ inputs.shortened_version }}      
       build_id: ${{ inputs.build_id }}
@@ -184,15 +200,16 @@ jobs:
       dev_tools_version: ${{ inputs.version }}
       preqs_tag: ${{ inputs.preqs_tag }}  
       pip_flags: ${{ inputs.pip_flags }}           
+      architectures: ${{ inputs.architectures }}
     secrets: inherit
 
-  # Build build and build-clear images (depends on base)
+  # Build build and (unless build_clear is false) build-clear images (depends on base)
   build-platform-build:
     needs: [setup, build-platform-base]
     uses: IQGeo/devops-engineering-ci-public-build-platform-specialised-image-workflow/.github/workflows/build-specialised-images.yml@main
     with:
       version: ${{ inputs.version }}
-      image_types: '["build", "build-clear"]'
+      image_types: ${{ inputs.build_clear && '["build", "build-clear"]' || '["build"]' }}
       updated_tags: ${{ inputs.tags }}
       shortened_version: ${{ inputs.shortened_version }}      
       build_id: ${{ inputs.build_id }}
@@ -202,6 +219,7 @@ jobs:
       dev_tools_version: ${{ inputs.version }}
       preqs_tag: ${{ inputs.preqs_tag }}
       pip_flags: ${{ inputs.pip_flags }}      
+      architectures: ${{ inputs.architectures }}
     secrets: inherit
 
   # Build appserver and tools images (depends on build, runs in parallel)
@@ -219,15 +237,18 @@ jobs:
       releases_prefix: ${{ inputs.releases_prefix }}
       dev_tools_version: ${{ inputs.version }}
       preqs_tag: ${{ inputs.preqs_tag }}     
+      architectures: ${{ inputs.architectures }}
     secrets: inherit
 
-  # Build devenv and devenv-clear images (depends on appserver-tools)
+  # Build devenv-2 and (unless build_clear is false) devenv-2-clear images (depends on
+  # appserver-tools). No job needs this one, so skipping it doesn't skip devdb-qa or redeploy.
   build-platform-devenv:
+    if: ${{ inputs.build_devenv }}
     needs: [setup, build-platform-appserver-tools]
     uses: IQGeo/devops-engineering-ci-public-build-platform-specialised-image-workflow/.github/workflows/build-specialised-images.yml@main
     with:
       version: ${{ inputs.version }}
-      image_types: '["devenv-2", "devenv-2-clear"]'
+      image_types: ${{ inputs.build_clear && '["devenv-2", "devenv-2-clear"]' || '["devenv-2"]' }}
       updated_tags: ${{ inputs.tags }}
       shortened_version: ${{ inputs.shortened_version }}      
       build_id: ${{ inputs.build_id }}
@@ -237,6 +258,7 @@ jobs:
       dev_tools_version: ${{ inputs.version }}
       preqs_tag: ${{ inputs.preqs_tag }}
       pip_flags: ${{ inputs.pip_flags }}      
+      architectures: ${{ inputs.architectures }}
     secrets: inherit
     
   build-platform-devdb-qa-images:
@@ -251,6 +273,7 @@ jobs:
       is_release: ${{ inputs.is_release }}
       engineering_prefix: ${{ inputs.engineering_prefix }}
       releases_prefix: ${{ inputs.releases_prefix }}
+      architectures: ${{ inputs.architectures }}
     secrets: inherit
 
   redeploy-eks-pod:
