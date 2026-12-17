@@ -32,6 +32,9 @@ This is the main entrypoint workflow for building platform images and modules. I
 - `is_release`: Whether this is a release or pre-release (required)
 - `namespace`, `pod_name`: For optional Kubernetes redeploy
 - `build_qa_images`: Whether to build QA images (default: true)
+- `architectures`: Comma-separated list of architectures to build, passed to the multi-arch, specialised and devdb-qa image workflows (default: `amd64,arm64`). Use `amd64` for faster single-arch builds.
+- `build_clear`: Whether to build the `-clear` image variants (`base-clear`, `build-clear`, `devenv-2-clear`) (default: true)
+- `build_devenv`: Whether to build the `devenv-2` images (default: true). Skipping devenv does not affect the devdb-qa or redeploy jobs.
 
 **Secrets:**
 - `GH_TOKEN`, `HARBOR_USERNAME`, `HARBOR_CLI_SECRET`, `REGISTRY_USERNAME`, `REGISTRY_PASSWORD`
